@@ -15,10 +15,11 @@ const maxMarkerLen = Math.max(QUESTION.length, DONE.length);
  * the accumulated text is emitted as the result (fallback so agents never hang).
  */
 export class OpenClawStreamParser {
-  private lineBuf = "";   // SSE line assembly
-  private text = "";      // accumulated assistant content
-  private emitted = 0;    // how many chars of this.text have been emitted as tokens
+  private lineBuf = ""; // SSE line assembly
+  private text = ""; // accumulated assistant content
+  private emitted = 0; // how many chars of this.text have been emitted as tokens
   private resolved = false;
+  private marker?: string;
 
   constructor(private h: ParserHandlers) {}
 
@@ -37,7 +38,7 @@ export class OpenClawStreamParser {
       } catch {
         continue; // skip malformed line
       }
-      if (delta) this.consume(delta);
+      if (typeof delta === "string" && delta) this.consume(delta);
     }
   }
 
@@ -55,31 +56,31 @@ export class OpenClawStreamParser {
   private consume(delta: string): void {
     if (this.resolved) return;
     this.text += delta;
-    // Check markers against the running buffer (handles split markers).
-    const qi = this.text.indexOf(QUESTION);
-    if (qi !== -1) {
-      this.resolved = true;
-      this.h.onQuestion(this.text.slice(qi + QUESTION.length).trim());
-      return;
-    }
-    const di = this.text.indexOf(DONE);
-    if (di !== -1) {
-      this.resolved = true;
-      this.h.onResult(this.text.slice(di + DONE.length).trim());
-      return;
-    }
-    // Emit only the portion of text that cannot be the start of a marker.
-    const safeEnd = this.text.length - this.holdbackLen();
-    if (safeEnd > this.emitted) {
-      const out = this.text.slice(this.emitted, safeEnd);
-      this.emitted = safeEnd;
-      if (out) this.h.onToken(out);
-    }
+    // A marker may arrive before its payload. Hold the payload until end()
+    // while continuing to stream every character preceding the marker.
+    if (this.marker) return;
+    const rest = this.text.slice(this.emitted);
+    const marker = rest.match(/❓QUESTION:|✅DONE:/);
+    this.marker = marker?.[0];
+    const safeEnd = marker ? this.emitted + marker.index! : this.text.length - this.holdbackLen();
+    if (safeEnd > this.emitted) this.h.onToken(this.text.slice(this.emitted, safeEnd));
+    this.emitted = safeEnd;
   }
 
   end(): void {
     if (this.resolved) return;
+    if (this.lineBuf) this.push("\n");
     this.resolved = true;
-    this.h.onResult(this.text.trim());
+    if (this.marker) {
+      const payload = this.text
+        .slice(this.emitted + this.marker.length)
+        .split("\n")[0]
+        .trim();
+      if (this.marker === QUESTION) this.h.onQuestion(payload || "Could you clarify the task?");
+      else this.h.onResult(payload);
+    } else {
+      if (this.text.length > this.emitted) this.h.onToken(this.text.slice(this.emitted));
+      this.h.onResult(this.text.trim());
+    }
   }
 }

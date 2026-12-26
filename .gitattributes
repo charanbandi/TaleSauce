@@ -1,0 +1,4 @@
+# Generated snapshots embed the rendered world and typeface. Review them visually.
+site/media/world.svg binary
+site/media/approval.svg binary
+site/media/question.svg binary

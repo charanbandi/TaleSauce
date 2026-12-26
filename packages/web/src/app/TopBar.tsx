@@ -1,55 +1,97 @@
-import { useEffect, useState } from "react";
+import { asset } from "../asset.js";
+import { AudioLines, Building2, Globe2, Github, Moon, Settings2, Sprout, Sun, VolumeX } from "lucide-react";
 import { useStore } from "../store/store.js";
-import { muteStore } from "../game/muteStore.js";
-import { resetAgents } from "../net/rest.js";
 
-const PULSE_KEYFRAMES = `@keyframes pulseGreen { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }`;
+export const repo = "https://github.com/charanbandi/TaleSauce";
+const views = [
+  ["World", null, Globe2],
+  ["Farm", "farm", Sprout],
+  ["Office", "office", Building2],
+] as const;
 
-export function TopBar({ wsOk, onAdd }: { wsOk: boolean; onAdd: () => void }) {
-  const count = Object.keys(useStore((s) => s.agents)).length;
+export function TopBar({
+  night,
+  theme,
+  sound,
+  toggle,
+  settings,
+  demo,
+}: {
+  night: boolean;
+  theme: () => void;
+  sound: boolean;
+  toggle: () => void;
+  settings: () => void;
+  demo: boolean;
+}) {
+  const focus = useStore((s) => s.focus);
+  const setFocus = useStore((s) => s.setFocus);
   const select = useStore((s) => s.select);
-  const [muted, setMuted] = useState(muteStore.muted);
-  const [confirmReset, setConfirmReset] = useState(false);
-
-  useEffect(() => muteStore.subscribe(setMuted), []);
-
+  const onPages = import.meta.env.PROD && import.meta.env.MODE === "showcase" && location.protocol !== "file:";
+  const brand = (
+    <>
+      <img width="39" height="39" alt="" src={asset("favicon.svg")} />
+      TaleSauce
+      {demo && <span className="demo-label">Demo</span>}
+    </>
+  );
   return (
-    <div style={{
-      display: "flex", alignItems: "center", gap: 12,
-      padding: "8px 12px", background: "#241a14", color: "#fff", fontFamily: "monospace",
-    }}>
-      <style>{PULSE_KEYFRAMES}</style>
-      <strong style={{ fontSize: 15, letterSpacing: 1 }}>TaleSauce</strong>
-      <button onClick={onAdd} disabled={count >= 6}>+ Add agent ({count}/6)</button>
-      {!confirmReset ? (
-        <button onClick={() => setConfirmReset(true)} disabled={count === 0}
-          title="Delete all agents and start from scratch">↺ Reset</button>
+    <header>
+      {onPages ? (
+        <a className="brand" href="./" title="Back to TaleSauce" aria-label="TaleSauce home">
+          {brand}
+        </a>
       ) : (
-        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-          <span style={{ color: "#fca5a5" }}>Delete all {count} agents?</span>
-          <button onClick={async () => { await resetAgents(); select(null); setConfirmReset(false); }}
-            style={{ background: "#c0392b", color: "#fff", border: "none", borderRadius: 4, padding: "3px 8px", cursor: "pointer" }}>Yes, reset</button>
-          <button onClick={() => setConfirmReset(false)}>Cancel</button>
-        </span>
+        <div className="brand">{brand}</div>
       )}
-      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
-        <button
-          onClick={() => muteStore.toggle()}
-          title={muted ? "Unmute" : "Mute"}
-          style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16, color: "#fff", padding: "0 4px" }}
+      <nav className="glass" aria-label="Camera">
+        {views.map(([name, value, Icon]) => (
+          <button
+            key={name}
+            aria-pressed={value === focus}
+            onClick={() => {
+              setFocus(value);
+              select(null);
+            }}
+          >
+            <Icon />
+            {name}
+          </button>
+        ))}
+      </nav>
+      <div className="utilities">
+        <div role="group" aria-label="World controls" className="glass controls">
+          <button
+            onClick={toggle}
+            title={sound ? "Mute" : "Enable sound"}
+            aria-pressed={sound}
+            aria-label="Sound"
+          >
+            {sound ? <AudioLines /> : <VolumeX />}
+          </button>
+          <button
+            onClick={theme}
+            title={night ? "Day mode" : "Night mode"}
+            aria-pressed={night}
+            aria-label="Night mode"
+          >
+            {night ? <Sun /> : <Moon />}
+          </button>
+          <button onClick={settings} aria-label="World settings" title="World settings">
+            <Settings2 />
+          </button>
+        </div>
+        <a
+          className="button github"
+          aria-label="GitHub repository"
+          href={repo}
+          target="_blank"
+          rel="noreferrer"
         >
-          {muted ? "🔇" : "🔊"}
-        </button>
-        <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <span style={{
-            width: 8, height: 8, borderRadius: "50%",
-            background: wsOk ? "#4ade80" : "#6b7280",
-            display: "inline-block",
-            animation: wsOk ? "pulseGreen 2s ease-in-out infinite" : "none",
-          }} />
-          <span style={{ fontSize: 11, opacity: 0.7 }}>{wsOk ? "live" : "reconnecting…"}</span>
-        </span>
+          <Github />
+          <span>GitHub</span>
+        </a>
       </div>
-    </div>
+    </header>
   );
 }

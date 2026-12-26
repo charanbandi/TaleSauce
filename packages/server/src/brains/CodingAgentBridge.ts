@@ -16,6 +16,7 @@ export interface SdkMessage {
   session_id?: string;
   message?: { content?: Array<{ type: string; text?: string }> };
   result?: string;
+  is_error?: boolean;
   event?: { type?: string; delta?: { type?: string; text?: string } };
 }
 
@@ -34,7 +35,4 @@ export type QueryFn = (args: {
   options: Record<string, unknown>;
 }) => SdkQuery;
 
-export type CanUseTool = (
-  toolName: string,
-  input: Record<string, unknown>,
-) => Promise<PermissionResult>;
+export type CanUseTool = (toolName: string, input: Record<string, unknown>) => Promise<PermissionResult>;

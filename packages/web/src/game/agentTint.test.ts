@@ -1,9 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 
-// Mock Phaser to avoid DOM canvas issues in tests
-vi.mock("phaser", () => ({ default: {} }));
-
-import { tintForAgent } from "./AgentSprite.js";
+import { tintForAgent } from "./appearance.js";
 
 describe("tintForAgent", () => {
   it("returns green for Willow", () => {

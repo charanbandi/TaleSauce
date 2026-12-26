@@ -14,32 +14,46 @@ export class OpenClawBrain implements AgentBrain {
   private controller?: AbortController;
   private convo: { role: string; content: string }[];
 
-  constructor(private cfg: OpenClawConfig, private fetchImpl: typeof fetch = fetch) {
+  constructor(
+    private cfg: OpenClawConfig,
+    private fetchImpl: typeof fetch = fetch,
+  ) {
     this.convo = [...cfg.history];
   }
 
-  on(l: BrainListener) { this.listeners.push(l); }
-  private emit(e: BrainEvent) { for (const l of this.listeners) l(e); }
+  on(l: BrainListener) {
+    this.listeners.push(l);
+  }
+  private emit(e: BrainEvent) {
+    for (const l of this.listeners) l(e);
+  }
 
-  start(task: string) { this.run(task); }
-  send(userReply: string) { this.run(userReply); }
-  stop() { this.controller?.abort(); }
+  start(task: string) {
+    this.run(task);
+  }
+  send(userReply: string) {
+    this.run(userReply);
+  }
+  stop() {
+    this.controller?.abort();
+  }
 
   private async run(userText: string) {
     this.convo.push({ role: "user", content: userText });
     this.emit({ type: "state", state: "working" });
 
     const messages = [{ role: "system", content: this.cfg.systemPrompt }, ...this.convo];
-    this.controller = new AbortController();
+    const controller = (this.controller = new AbortController());
     let res: Response;
     try {
       res = await this.fetchImpl(this.cfg.url, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.cfg.key}` },
         body: JSON.stringify({ messages, model: this.cfg.model, stream: true, temperature: 0.7 }),
-        signal: this.controller.signal,
+        signal: controller.signal,
       });
     } catch {
+      if (controller.signal.aborted) return;
       this.emit({ type: "error", message: "OpenClaw is unreachable. Try again in a moment." });
       this.emit({ type: "state", state: "error" });
       return;
@@ -51,15 +65,19 @@ export class OpenClawBrain implements AgentBrain {
       return;
     }
 
+    let answer = "";
     const parser = new OpenClawStreamParser({
-      onToken: (t) => { this.emit({ type: "token", text: t }); },
+      onToken: (t) => {
+        answer += t;
+        this.emit({ type: "token", text: t });
+      },
       onQuestion: (t) => {
         this.convo.push({ role: "assistant", content: `❓QUESTION: ${t}` });
         this.emit({ type: "state", state: "needs-input" });
         this.emit({ type: "question", text: t });
       },
       onResult: (t) => {
-        this.convo.push({ role: "assistant", content: t });
+        this.convo.push({ role: "assistant", content: answer.trim() || t });
         this.emit({ type: "state", state: "reporting" });
         this.emit({ type: "result", text: t });
         this.emit({ type: "state", state: "done" });
@@ -75,11 +93,13 @@ export class OpenClawBrain implements AgentBrain {
         parser.push(decoder.decode(value, { stream: true }));
       }
     } catch {
-      // network cut mid-stream: fall through to end() so we still resolve
-    } finally {
-      if (!this.controller?.signal.aborted) {
-        parser.end();
-      }
+      if (!controller.signal.aborted)
+        this.emit({ type: "error", message: "OpenClaw disconnected before finishing. Try again." });
+      return;
+    }
+    if (!controller.signal.aborted) {
+      parser.push(decoder.decode());
+      parser.end();
     }
   }
 }

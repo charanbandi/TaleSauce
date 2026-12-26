@@ -2,11 +2,128 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TaleSauce</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#a0ddff" />
+    <title>TaleSauce · A tiny world for AI agents</title>
+    <meta
+      name="description"
+      content="Pick an agent, give it a task and watch it work on a tiny 3D farm or in the office next door."
+    />
+    <meta property="og:title" content="TaleSauce · A tiny world for AI agents" />
+    <meta
+      property="og:description"
+      content="Meet four agents on two floating islands. Try a task, answer a question and follow their progress."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://charanbandi.github.io/TaleSauce/preview.png" />
+    <meta property="og:image:alt" content="The TaleSauce crew on two islands connected by a footbridge" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+    <!-- This first view also works from Finder, before a module or stylesheet has loaded. -->
+    <style>
+      body {
+        margin: 0;
+      }
+      #welcome {
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 32px 18px;
+        background: linear-gradient(#a0ddff, #dcf5ff 69%, #f6fcff);
+        color: #172d49;
+        font:
+          500 16px/1.5 system-ui,
+          sans-serif;
+        text-align: center;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 14px;
+      }
+      #welcome h1 {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.28em;
+        font:
+          750 clamp(32px, 5vw, 60px) / 1.1 system-ui,
+          sans-serif;
+        letter-spacing: -0.065em;
+      }
+      #welcome h1 img {
+        width: 1em;
+        height: 1em;
+      }
+      #welcome p {
+        max-width: 35em;
+        margin: 0;
+        text-wrap: balance;
+      }
+      #welcome .islands {
+        width: min(100%, 114vh, 1040px);
+        height: auto;
+      }
+      #welcome a {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        color: #205481;
+      }
+      #welcome a:hover {
+        color: #172d49;
+      }
+      #welcome .launch {
+        display: inline-block;
+        text-decoration: none;
+        background: #172d49;
+        color: white;
+        padding: 0.7em 1.3em;
+        border-radius: 0.8em;
+        font-weight: 650;
+        margin-bottom: 12px;
+      }
+    </style>
   </head>
-  <body style="margin:0;background:#1a1a1a">
-    <div id="root"></div>
+  <body>
+    <div id="root">
+      <main id="welcome">
+        <h1><img src="../../assets/favicon.svg" width="40" height="40" alt="" />TaleSauce</h1>
+        <p>Give your AI agents a task and watch them work.</p>
+        <img
+          class="islands"
+          src="../../media/hero.webp"
+          width="1440"
+          height="670"
+          alt="Four characters share a hillside farm and a sunlit office connected by a wooden bridge."
+        />
+        <p id="startup" role="status"></p>
+        <noscript>Enable JavaScript to explore the islands and talk to the crew.</noscript>
+        <div id="local-launch" hidden>
+          <a class="launch" href="../../TaleSauce.html">Open the offline demo</a>
+          <p>
+            On a fresh checkout, run <code>npm ci</code> and <code>npm run export</code> in the project folder
+            first.
+          </p>
+        </div>
+        <a href="https://github.com/charanbandi/TaleSauce#setup">Setup guide</a>
+      </main>
+    </div>
+    <script>
+      // Opening the Vite entry directly bypasses the server that compiles its modules.
+      const startup = document.getElementById("startup");
+      if (location.protocol === "file:" && document.getElementById("local-launch")) {
+        document.getElementById("local-launch").hidden = false;
+        const launch = document.querySelector("#local-launch a");
+        if (location.pathname.endsWith("/dist-pages/index.html")) launch.href = "./TaleSauce.html";
+        if (location.pathname.endsWith("/dist/index.html")) launch.href = "../../../TaleSauce.html";
+        startup.hidden = true;
+      } else {
+        startup.textContent = "Opening the islands…";
+        setTimeout(() => {
+          if (startup.isConnected)
+            startup.textContent = "The app hasn’t started. Try reloading in a browser with JavaScript enabled.";
+        }, 8000);
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

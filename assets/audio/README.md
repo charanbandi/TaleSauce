@@ -21,11 +21,6 @@ To swap any for a different taste, copy another file from the Kenney pack over i
 - `ambient-farm.m4a`: tropical jungle birds, by Iris/Helen/silvy (`placidplace` on Pixabay)
 - `ambient-office.mp3`: office ambience, by `freesound_community` on Pixabay
 
-To swap either, save a new file over it with the same name and reload. The manifest
-(`packages/web/src/game/assets/manifest.ts`, the `AUDIO` array) points `ambient-farm` at `.m4a`
-and `ambient-office` at `.mp3`; match the extension or update the URL there. The `SoundSystem`
-checks each clip exists before playing, so a missing file never breaks anything.
+The player in `packages/web/src/game/SoundSystem.ts` selects the ambient track and task effects. Audio starts muted and loads on demand in the web build.
 
-> Note: `ambient-farm.m4a` was re-encoded to 64 kbps mono (~4.9 MB, down from ~19 MB) with the
-> built-in `afconvert -f m4af -d aac -b 64000 -c 1 in.mp3 out.m4a`; quality is fine for a
-> background loop. Re-encode lower if repo size matters more.
+The single-file demo uses short versions of these recordings in `packages/web/portable/`. When replacing a track, update its offline version too. Each clip uses 24 seconds starting 9 seconds into the recording, a brief fade at each end, and mono AAC at 24 kHz and 40 kbps. The exporter maps the original filenames to those clips and keeps all sound effects intact.

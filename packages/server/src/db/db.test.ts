@@ -4,8 +4,18 @@ import { Db } from "./db.js";
 import type { AgentConfig } from "@talesauce/shared";
 
 const agent = (id: string): AgentConfig => ({
-  id, name: "Test", environment: "farm", brainKind: "openclaw",
-  personality: { skill: "s", personality: "p", speakingStyle: "ss", appearance: "a", idleActions: ["water"], workAnimation: "dig" },
+  id,
+  name: "Test",
+  environment: "farm",
+  brainKind: "openclaw",
+  personality: {
+    skill: "s",
+    personality: "p",
+    speakingStyle: "ss",
+    appearance: "a",
+    idleActions: ["water"],
+    workAnimation: "dig",
+  },
   pos: { x: 5, y: 5 },
 });
 
@@ -41,7 +51,9 @@ describe("Db", () => {
 describe("Db migration", () => {
   it("ALTER adds working_dir to an old-schema agents table", () => {
     const raw = new Database(":memory:");
-    raw.exec(`CREATE TABLE agents (id TEXT PRIMARY KEY, name TEXT, environment TEXT, brain_kind TEXT, model TEXT, session_id TEXT, personality TEXT, pos_x REAL, pos_y REAL, created_at INTEGER);`);
+    raw.exec(
+      `CREATE TABLE agents (id TEXT PRIMARY KEY, name TEXT, environment TEXT, brain_kind TEXT, model TEXT, session_id TEXT, personality TEXT, pos_x REAL, pos_y REAL, created_at INTEGER);`,
+    );
     raw.prepare(`INSERT INTO agents VALUES ('a1','W','farm','openclaw',null,null,'{}',1,1,1)`).run();
     const cols = () => (raw.prepare("PRAGMA table_info(agents)").all() as any[]).map((c) => c.name);
     expect(cols()).not.toContain("working_dir");
@@ -52,9 +64,29 @@ describe("Db migration", () => {
 
   it("Db round-trips workingDir", () => {
     const db = new Db(":memory:");
-    db.insertAgent({ id: "k", name: "Kai", environment: "office", brainKind: "claudecode",
-      personality: { skill: "", personality: "", speakingStyle: "", appearance: "", idleActions: [], workAnimation: "" },
-      pos: { x: 6, y: 6 }, workingDir: "/repo" });
+    db.insertAgent({
+      id: "k",
+      name: "Kai",
+      environment: "office",
+      brainKind: "claudecode",
+      personality: {
+        skill: "",
+        personality: "",
+        speakingStyle: "",
+        appearance: "",
+        idleActions: [],
+        workAnimation: "",
+      },
+      pos: { x: 6, y: 6 },
+      workingDir: "/repo",
+    });
     expect(db.getAgent("k")!.workingDir).toBe("/repo");
   });
+});
+
+it("loads the newest history window in chronological order, even within one millisecond", () => {
+  const db = new Db(":memory:");
+  for (let i = 0; i < 51; i++)
+    db.insertMessage({ agentId: "a", role: "user", content: String(i), kind: "task" });
+  expect(db.listMessages("a", 2).map((m) => m.content)).toEqual(["49", "50"]);
 });

@@ -10,7 +10,7 @@ import type { Env } from "../env.js";
 export function buildSystemPrompt(a: AgentConfig): string {
   const p = a.personality;
   return [
-    `You are ${a.name}, a character in a small 8-bit world (the ${a.environment}).`,
+    `You are ${a.name}, a character in a miniature 3D world (the ${a.environment}).`,
     `Skill: ${p.skill}. Personality: ${p.personality}. Speaking style: ${p.speakingStyle}.`,
     `Stay in character, be warm and conversational. Write your reply as natural text —`,
     `it streams to the user word by word as you write, so put your actual response there.`,
@@ -65,10 +65,16 @@ export function makeBrainFactory(db: Db, env: Env) {
     }
 
     // openclaw (default)
-    const history = db.listMessages(agent.id).map((m) => ({ role: m.role, content: m.content }));
+    const history = db
+      .listMessages(agent.id)
+      .filter((m) => m.kind !== "error")
+      .map((m) => ({ role: m.role, content: m.content }));
     return new OpenClawBrain({
-      url: env.openclawUrl, key: env.openclawKey,
-      model: agent.model || env.taskModel, systemPrompt: buildSystemPrompt(agent), history,
+      url: env.openclawUrl,
+      key: env.openclawKey,
+      model: agent.model || env.taskModel,
+      systemPrompt: buildSystemPrompt(agent),
+      history,
     });
   };
 }

@@ -13,34 +13,64 @@ describe("CursorBridge.parseLine", () => {
   const b = new CursorBridge();
 
   it("maps system/init to a session (session_id)", () => {
-    expect(b.parseLine({ type: "system", subtype: "init", session_id: "uuid-1", model: "gpt-5", cwd: "/r" }))
-      .toEqual({ kind: "session", id: "uuid-1" });
+    expect(
+      b.parseLine({ type: "system", subtype: "init", session_id: "uuid-1", model: "gpt-5", cwd: "/r" }),
+    ).toEqual({ kind: "session", id: "uuid-1" });
   });
 
   it("maps an assistant message to a token", () => {
-    expect(b.parseLine({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "Hello there" }] }, session_id: "uuid-1" }))
-      .toEqual({ kind: "token", text: "Hello there" });
+    expect(
+      b.parseLine({
+        type: "assistant",
+        message: { role: "assistant", content: [{ type: "text", text: "Hello there" }] },
+        session_id: "uuid-1",
+      }),
+    ).toEqual({ kind: "token", text: "Hello there" });
   });
 
   it("concatenates multiple text parts in one assistant message", () => {
-    expect(b.parseLine({ type: "assistant", message: { content: [{ type: "text", text: "foo " }, { type: "text", text: "bar" }] } }))
-      .toEqual({ kind: "token", text: "foo bar" });
+    expect(
+      b.parseLine({
+        type: "assistant",
+        message: {
+          content: [
+            { type: "text", text: "foo " },
+            { type: "text", text: "bar" },
+          ],
+        },
+      }),
+    ).toEqual({ kind: "token", text: "foo bar" });
   });
 
   it("maps a started tool_call to a tool summary (file path)", () => {
-    const item = b.parseLine({ type: "tool_call", subtype: "started", tool_call: { readToolCall: { args: { path: "src/x.ts" } } } });
+    const item = b.parseLine({
+      type: "tool_call",
+      subtype: "started",
+      tool_call: { readToolCall: { args: { path: "src/x.ts" } } },
+    });
     expect(item.kind).toBe("tool");
     expect((item as any).summary).toContain("src/x.ts");
   });
 
   it("summarises a shell tool_call by its command", () => {
-    const item = b.parseLine({ type: "tool_call", subtype: "started", tool_call: { shellToolCall: { args: { command: "npm run build" } } } });
+    const item = b.parseLine({
+      type: "tool_call",
+      subtype: "started",
+      tool_call: { shellToolCall: { args: { command: "npm run build" } } },
+    });
     expect((item as any).summary).toContain("npm run build");
   });
 
   it("maps a successful result to a result with the final text", () => {
-    expect(b.parseLine({ type: "result", subtype: "success", result: "Final answer.", session_id: "uuid-1", is_error: false }))
-      .toEqual({ kind: "result", text: "Final answer." });
+    expect(
+      b.parseLine({
+        type: "result",
+        subtype: "success",
+        result: "Final answer.",
+        session_id: "uuid-1",
+        is_error: false,
+      }),
+    ).toEqual({ kind: "result", text: "Final answer." });
   });
 
   it("maps an errored result to an error", () => {
@@ -57,8 +87,13 @@ describe("CursorBridge.parseLine", () => {
 
 describe("CursorBridge.buildArgs", () => {
   it("fresh run is `-p --output-format stream-json <task>`", () => {
-    expect(new CursorBridge().buildArgs("hi", { cwd: "/r" }))
-      .toEqual(["-p", "--output-format", "stream-json", "hi"]);
+    expect(new CursorBridge().buildArgs("hi", { cwd: "/r" })).toEqual([
+      "-p",
+      "--output-format",
+      "stream-json",
+      "--",
+      "hi",
+    ]);
   });
 
   it("resume adds --resume <id>", () => {

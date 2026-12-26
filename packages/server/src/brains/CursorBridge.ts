@@ -6,7 +6,7 @@ function clip(s: string, n = 70): string {
 
 /** Pull assistant text out of a Cursor message: { content: [{ type:"text", text }] }. */
 function assistantText(obj: Record<string, unknown>): string {
-  const msg = (typeof obj.message === "object" && obj.message) ? obj.message as Record<string, unknown> : {};
+  const msg = typeof obj.message === "object" && obj.message ? (obj.message as Record<string, unknown>) : {};
   const content = Array.isArray(msg.content) ? msg.content : [];
   let out = "";
   for (const part of content) {
@@ -19,14 +19,19 @@ function assistantText(obj: Record<string, unknown>): string {
 /** Summarise a Cursor tool_call: { tool_call: { <someToolCall>: { args: {...} } } }. */
 function summariseToolCall(toolCall: Record<string, unknown>): string {
   const key = Object.keys(toolCall)[0] ?? "tool";
-  const inner = (typeof toolCall[key] === "object" && toolCall[key]) ? toolCall[key] as Record<string, unknown> : {};
-  const args = (typeof inner.args === "object" && inner.args) ? inner.args as Record<string, unknown> : {};
+  const inner =
+    typeof toolCall[key] === "object" && toolCall[key] ? (toolCall[key] as Record<string, unknown>) : {};
+  const args = typeof inner.args === "object" && inner.args ? (inner.args as Record<string, unknown>) : {};
   const name = key.replace(/ToolCall$/i, "");
-  const cmd = typeof args.command === "string" ? args.command
-             : typeof args.cmd === "string" ? args.cmd : "";
-  const path = typeof args.path === "string" ? args.path
-              : typeof args.file_path === "string" ? args.file_path
-              : typeof args.file === "string" ? args.file : "";
+  const cmd = typeof args.command === "string" ? args.command : typeof args.cmd === "string" ? args.cmd : "";
+  const path =
+    typeof args.path === "string"
+      ? args.path
+      : typeof args.file_path === "string"
+        ? args.file_path
+        : typeof args.file === "string"
+          ? args.file
+          : "";
   if (cmd) return clip(`Run: ${cmd}`);
   if (path) return clip(`${/read/i.test(name) ? "Read" : "Edit"}: ${path}`);
   return clip(`Use: ${name}`);
@@ -44,13 +49,15 @@ function summariseToolCall(toolCall: Record<string, unknown>): string {
  *   {"type":"result","subtype":"success","result":"final text","session_id":"...","is_error":false}
  */
 export class CursorBridge extends StreamJsonCliBridge {
-  get binary() { return "cursor-agent"; }
+  get binary() {
+    return "cursor-agent";
+  }
 
   buildArgs(task: string, opts: { cwd: string; sessionId?: string }): string[] {
     const args = ["-p", "--output-format", "stream-json"];
     if (this.model) args.push("--model", this.model);
     if (opts.sessionId) args.push("--resume", opts.sessionId);
-    args.push(task);
+    args.push("--", task);
     return args;
   }
 
@@ -66,7 +73,8 @@ export class CursorBridge extends StreamJsonCliBridge {
     }
 
     if (type === "tool_call" && obj.subtype === "started") {
-      const tc = (typeof obj.tool_call === "object" && obj.tool_call) ? obj.tool_call as Record<string, unknown> : {};
+      const tc =
+        typeof obj.tool_call === "object" && obj.tool_call ? (obj.tool_call as Record<string, unknown>) : {};
       return { kind: "tool", summary: summariseToolCall(tc) };
     }
 

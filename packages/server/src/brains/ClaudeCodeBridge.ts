@@ -1,7 +1,11 @@
 import { nanoid } from "nanoid";
 import { summarize } from "./summarize.js";
 import type {
-  CodingAgentBridge, SdkMessage, QueryFn, SdkQuery, PermissionResult,
+  CodingAgentBridge,
+  SdkMessage,
+  QueryFn,
+  SdkQuery,
+  PermissionResult,
 } from "./CodingAgentBridge.js";
 import type { BrainEvent } from "./AgentBrain.js";
 
@@ -18,7 +22,8 @@ class InputQueue {
   }
   close() {
     this.closed = true;
-    let r; while ((r = this.resolvers.shift())) r({ value: undefined, done: true });
+    let r;
+    while ((r = this.resolvers.shift())) r({ value: undefined, done: true });
   }
   stream(): AsyncIterable<unknown> {
     const self = this;
@@ -48,13 +53,27 @@ export class ClaudeCodeBridge implements CodingAgentBridge {
   private stopped = false;
   private streamedThisTurn = false;
 
-  constructor(private queryFn: QueryFn, private onSession: SessionListener = () => {}) {}
+  constructor(
+    private queryFn: QueryFn,
+    private onSession: SessionListener = () => {},
+  ) {}
 
-  on(l: (e: BrainEvent) => void) { this.listeners.push(l); }
-  private emit(e: BrainEvent) { for (const l of this.listeners) l(e); }
+  on(l: (e: BrainEvent) => void) {
+    this.listeners.push(l);
+  }
+  private emit(e: BrainEvent) {
+    for (const l of this.listeners) l(e);
+  }
 
   start(task: string, opts: { cwd: string; sessionId?: string }) {
+    // Streaming-input SDK queries stay open across turns. Feed the same
+    // queue until the SDK closes it instead of racing two consumers.
     this.emit({ type: "state", state: "working" });
+    if (this.q) {
+      this.input.push(userMsg(task));
+      return;
+    }
+    this.input = new InputQueue();
     this.q = this.queryFn({
       prompt: this.input.stream(),
       options: {
@@ -70,7 +89,9 @@ export class ClaudeCodeBridge implements CodingAgentBridge {
     this.pump();
   }
 
-  reply(text: string) { this.input.push(userMsg(text)); }
+  reply(text: string) {
+    this.input.push(userMsg(text));
+  }
 
   decide(requestId: string, allow: boolean) {
     const resolve = this.pending.get(requestId);
@@ -100,13 +121,22 @@ export class ClaudeCodeBridge implements CodingAgentBridge {
     try {
       for await (const msg of this.q) this.handle(msg);
     } catch {
-      if (!this.stopped) { this.emit({ type: "error", message: "Claude Code session error." }); this.emit({ type: "state", state: "error" }); }
+      if (!this.stopped) {
+        this.emit({ type: "error", message: "Claude Code session error." });
+        this.emit({ type: "state", state: "error" });
+      }
+    } finally {
+      this.input.close();
+      this.q = undefined;
     }
   }
 
   private handle(msg: SdkMessage) {
     if (this.stopped) return;
-    if (msg.type === "system" && msg.session_id) { this.onSession(msg.session_id); return; }
+    if (msg.type === "system" && msg.session_id) {
+      this.onSession(msg.session_id);
+      return;
+    }
     if (msg.type === "stream_event") {
       const d = msg.event?.delta;
       if (msg.event?.type === "content_block_delta" && d?.type === "text_delta" && d.text) {
@@ -120,12 +150,19 @@ export class ClaudeCodeBridge implements CodingAgentBridge {
         this.streamedThisTurn = false;
         return;
       }
-      const text = (msg.message?.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
+      const text = (msg.message?.content ?? [])
+        .filter((c) => c.type === "text")
+        .map((c) => c.text ?? "")
+        .join("");
       if (text) this.emit({ type: "token", text });
       return;
     }
     if (msg.type === "result") {
       this.streamedThisTurn = false;
+      if (msg.is_error || msg.subtype?.startsWith("error")) {
+        this.emit({ type: "error", message: msg.result || "Claude Code could not complete the task." });
+        return;
+      }
       this.emit({ type: "state", state: "reporting" });
       this.emit({ type: "result", text: msg.result ?? "Done." });
       this.emit({ type: "state", state: "done" });

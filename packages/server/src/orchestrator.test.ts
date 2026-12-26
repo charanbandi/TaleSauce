@@ -7,17 +7,33 @@ import type { ServerEvent, AgentConfig } from "@talesauce/shared";
 class FakeBrain implements AgentBrain {
   listener?: BrainListener;
   decided?: { requestId: string; allow: boolean };
-  on(l: BrainListener) { this.listener = l; }
+  on(l: BrainListener) {
+    this.listener = l;
+  }
   start() {}
   send() {}
   stop() {}
-  decide(requestId: string, allow: boolean) { this.decided = { requestId, allow }; }
-  fire(e: BrainEvent) { this.listener?.(e); }
+  decide(requestId: string, allow: boolean) {
+    this.decided = { requestId, allow };
+  }
+  fire(e: BrainEvent) {
+    this.listener?.(e);
+  }
 }
 
 const agent: AgentConfig = {
-  id: "a1", name: "Willow", environment: "farm", brainKind: "openclaw",
-  personality: { skill: "s", personality: "p", speakingStyle: "ss", appearance: "a", idleActions: ["water"], workAnimation: "water" },
+  id: "a1",
+  name: "Willow",
+  environment: "farm",
+  brainKind: "openclaw",
+  personality: {
+    skill: "s",
+    personality: "p",
+    speakingStyle: "ss",
+    appearance: "a",
+    idleActions: ["water"],
+    workAnimation: "water",
+  },
   pos: { x: 1, y: 1 },
 };
 
@@ -77,8 +93,11 @@ describe("Orchestrator", () => {
     fake.fire({ type: "error", message: "down" });
     const ev = out.find((e) => e.type === "error") as any;
     expect(ev.message).toBe("down");
-    const last = out.filter((e) => e.type === "agent-state").map((e: any) => e.state).pop();
-    expect(last).toBe("idle");
+    const last = out
+      .filter((e) => e.type === "agent-state")
+      .map((e: any) => e.state)
+      .pop();
+    expect(last).toBe("error");
   });
 
   it("maps a permission BrainEvent to awaiting-permission + permission ServerEvent and tracks it", () => {
@@ -87,8 +106,18 @@ describe("Orchestrator", () => {
     fake.fire({ type: "permission", requestId: "r1", tool: "Bash", summary: "Run: npm test" });
     const states = out.filter((e) => e.type === "agent-state").map((e: any) => e.state);
     expect(states).toContain("awaiting-permission");
-    expect(out).toContainEqual({ type: "permission", agentId: "a1", requestId: "r1", tool: "Bash", summary: "Run: npm test" });
-    expect(orch.pendingPermissions("a1")).toContainEqual({ requestId: "r1", tool: "Bash", summary: "Run: npm test" });
+    expect(out).toContainEqual({
+      type: "permission",
+      agentId: "a1",
+      requestId: "r1",
+      tool: "Bash",
+      summary: "Run: npm test",
+    });
+    expect(orch.pendingPermissions("a1")).toContainEqual({
+      requestId: "r1",
+      tool: "Bash",
+      summary: "Run: npm test",
+    });
   });
 
   it("removeAllAgents() deletes every agent and emits agent-removed for each", () => {
@@ -104,7 +133,10 @@ describe("Orchestrator", () => {
 
     expect(orch.runtimes()).toEqual([]);
     expect(db.listAgents()).toEqual([]);
-    const removed = out.filter((e) => e.type === "agent-removed").map((e: any) => e.agentId).sort();
+    const removed = out
+      .filter((e) => e.type === "agent-removed")
+      .map((e: any) => e.agentId)
+      .sort();
     expect(removed).toEqual(["a1", "a2"]);
   });
 
@@ -117,4 +149,23 @@ describe("Orchestrator", () => {
     expect(out).toContainEqual({ type: "permission-resolved", agentId: "a1", requestId: "r1" });
     expect(orch.pendingPermissions("a1")).toEqual([]);
   });
+});
+
+it("persists what streamed instead of replacing the answer with a short recap", () => {
+  const { orch, db, fake } = setup();
+  orch.startTask("a1", "test");
+  fake.fire({ type: "token", text: "Full answer" });
+  fake.fire({ type: "result", text: "Summary" });
+  expect(db.listMessages("a1").at(-1)?.content).toBe("Full answer");
+});
+it("ignores late callbacks after an agent is removed", () => {
+  const { orch, db, fake } = setup();
+  orch.removeAgent("a1");
+  fake.fire({ type: "result", text: "stale" });
+  expect(db.listMessages("a1")).toHaveLength(0);
+});
+it("ignores duplicate decisions without making an idle agent busy", () => {
+  const { orch } = setup();
+  orch.decide("a1", "missing", true);
+  expect(orch.runtimes()[0].state).toBe("idle");
 });

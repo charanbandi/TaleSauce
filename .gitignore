@@ -15,3 +15,9 @@ dist/
 *.sqlite-shm
 *.sqlite-wal
 .DS_Store
+
+dist-pages/
+packages/web/offline/
+
+# Standalone HTML from npm run export
+/TaleSauce.html

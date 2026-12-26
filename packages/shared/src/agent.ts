@@ -49,3 +49,22 @@ export interface AgentRuntime {
   /** One-line "current activity" for the task dock. */
   activity: string;
 }
+
+export const brainNames: Record<BrainKind, string> = {
+  openclaw: "OpenClaw",
+  claudecode: "Claude Code",
+  codex: "Codex CLI",
+  cursor: "Cursor CLI",
+};
+export const brainKinds = Object.keys(brainNames) as BrainKind[];
+export const maxAgents = 6;
+export type Capabilities = Record<BrainKind, boolean> & { defaultBrain: BrainKind | null };
+export type AgentFields = Pick<
+  AgentConfig,
+  "name" | "brainKind" | "environment" | "model" | "workingDir" | "sessionId"
+>;
+export interface ChatMessage {
+  role: "user" | "assistant";
+  kind: "chat" | "task" | "question" | "result" | "error";
+  content: string;
+}

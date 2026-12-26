@@ -1,87 +1,42 @@
-import type Phaser from "phaser";
-import { muteStore } from "./muteStore.js";
+import { asset } from "../asset.js";
+import { useStore } from "../store/store.js";
+import type { AgentRuntime } from "@talesauce/shared";
+import { useEffect } from "react";
 
-export type SfxKey =
-  | "task-start"
-  | "question"
-  | "done"
-  | "error"
-  | "permission"
-  | "permission-resolve";
+function soundFor(a: AgentRuntime, prev: AgentRuntime) {
+  if (a.state === prev.state) return;
+  if (a.state === "working") return prev.state === "awaiting-permission" ? "permission-resolve" : "task-start";
+  if (a.state === "reporting") return "done";
+  if (a.state === "awaiting-user") return "question";
+  if (a.state === "awaiting-permission") return "permission";
+  if (a.state === "error") return "error";
+}
 
-const SFX_VOLUME = 0.6;
-const AMBIENT_VOLUME = 0.35;
-const FADE_IN_MS = 1000;
-const FADE_OUT_MS = 500;
-
-export class SoundSystem {
-  private scene: Phaser.Scene;
-  private ambient?: Phaser.Sound.BaseSound;
-  private currentEnv?: "farm" | "office";
-  private _muted: boolean;
-  private playing = new Set<SfxKey>();
-  private unsubscribeMute: () => void;
-
-  constructor(scene: Phaser.Scene) {
-    this.scene = scene;
-    this._muted = muteStore.muted;
-    this.unsubscribeMute = muteStore.subscribe((muted) => {
-      this._muted = muted;
-      if (muted) {
-        (this.ambient as any)?.pause?.();
-      } else {
-        (this.ambient as any)?.resume?.();
+export function useSound(enabled: boolean) {
+  const env = useStore((s) => s.soundEnv);
+  useEffect(() => {
+    if (!enabled) return;
+    const ambient = new Audio(asset("audio/" + (env === "farm" ? "ambient-farm.m4a" : "ambient-office.mp3")));
+    ambient.loop = true;
+    ambient.volume = 0.24;
+    void ambient.play().catch(() => {});
+    const effects = new Set<HTMLAudioElement>();
+    const unsubscribe = useStore.subscribe((s, prev) => {
+      if (s.agents === prev.agents) return;
+      for (const [id, a] of Object.entries(s.agents)) {
+        const key = prev.agents[id] && soundFor(a, prev.agents[id]);
+        if (!key) continue;
+        const clip = new Audio(asset("audio/sfx-" + key + ".ogg"));
+        clip.volume = 0.38;
+        effects.add(clip);
+        clip.onended = () => effects.delete(clip);
+        void clip.play().catch(() => effects.delete(clip));
       }
     });
-    // Detach from muteStore when the scene tears down, so destroyed
-    // SoundSystems aren't retained in the global listener set.
-    scene.events.once("shutdown", () => this.destroy());
-    scene.events.once("destroy", () => this.destroy());
-  }
-
-  /** Unsubscribe from the mute store and stop ambient. Idempotent. */
-  destroy(): void {
-    this.unsubscribeMute();
-    this.unsubscribeMute = () => {};
-    this.stopAmbient();
-  }
-
-  get muted(): boolean { return this._muted; }
-
-  startAmbient(env: "farm" | "office"): void {
-    if (this.currentEnv === env) return;
-    this.stopAmbient();
-    this.currentEnv = env;
-    if (this._muted) return;
-    const key = env === "farm" ? "ambient-farm" : "ambient-office";
-    if (!this.scene.cache.audio.exists(key)) return;
-    this.ambient = this.scene.sound.add(key, { loop: true, volume: 0 });
-    this.ambient.play();
-    this.scene.tweens.add({ targets: this.ambient, volume: AMBIENT_VOLUME, duration: FADE_IN_MS });
-  }
-
-  stopAmbient(): void {
-    if (!this.ambient) return;
-    const target = this.ambient;
-    this.scene.tweens.add({
-      targets: target, volume: 0, duration: FADE_OUT_MS,
-      onComplete: () => { target.stop(); target.destroy(); },
-    });
-    this.ambient = undefined;
-    this.currentEnv = undefined;
-  }
-
-  play(key: SfxKey): void {
-    if (this._muted) return;
-    if (this.playing.has(key)) return;
-    const audioKey = `sfx-${key}`;
-    if (!this.scene.cache.audio.exists(audioKey)) return;
-    this.playing.add(key);
-    const sfx = this.scene.sound.add(audioKey, { volume: SFX_VOLUME });
-    sfx.once("complete", () => {
-      this.playing.delete(key);
-      sfx.destroy();
-    });
-    sfx.play();
-  }
+    return () => {
+      unsubscribe();
+      ambient.pause();
+      effects.forEach((clip) => clip.pause());
+    };
+  }, [enabled, env]);
 }

@@ -1,30 +1,36 @@
-const base = "/api";
+import type { AgentFields, AgentRuntime, Capabilities } from "@talesauce/shared";
+import type { Focus } from "../store/store.js";
 
-export async function getAgents() { return (await fetch(`${base}/agents`)).json(); }
-export async function getHistory(id: string) { return (await fetch(`${base}/agents/${id}/history`)).json(); }
-export async function postTask(id: string, task: string) {
-  await fetch(`${base}/agents/${id}/task`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task }) });
+type Settings = { focus: Focus; sliderPct: number };
+export interface Actions {
+  send(id: string, text: string, reply: boolean): Promise<void>;
+  decide(id: string, requestId: string, allow: boolean): Promise<void>;
+  save(fields: AgentFields, id?: string): Promise<AgentRuntime>;
+  remove(id?: string): Promise<void>;
 }
-export async function postReply(id: string, text: string) {
-  await fetch(`${base}/agents/${id}/reply`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const response = await fetch("/api/" + path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data)
+    throw new Error(data?.error || "Could not reach the TaleSauce server. Check that it’s running.");
+  return data;
 }
-export async function addAgent(body: unknown) {
-  return (await fetch(`${base}/agents`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
-}
-export async function saveSettings(body: unknown) {
-  await fetch(`${base}/settings`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-}
-export async function getSettings() { return (await fetch(`${base}/settings`)).json(); }
-export async function getCapabilities() { return (await fetch(`${base}/capabilities`)).json(); }
-export async function postDecision(id: string, requestId: string, decision: "allow" | "deny") {
-  await fetch(`${base}/agents/${id}/decision`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, decision }) });
-}
-export async function updateAgent(id: string, patch: unknown) {
-  await fetch(`${base}/agents/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
-}
-export async function deleteAgent(id: string) {
-  await fetch(`${base}/agents/${id}`, { method: "DELETE" });
-}
-export async function resetAgents() {
-  await fetch(`${base}/agents`, { method: "DELETE" });
-}
+
+export const getCapabilities = () => request<Capabilities>("capabilities");
+export const getSettings = () => request<Settings>("settings");
+export const saveSettings = (s: Settings) => request<void>("settings", "PUT", s);
+
+export const api: Actions = {
+  send: (id, text, reply) =>
+    request("agents/" + id + (reply ? "/reply" : "/task"), "POST", reply ? { text } : { task: text }),
+  decide: (id, requestId, allow) =>
+    request("agents/" + id + "/decision", "POST", { requestId, decision: allow ? "allow" : "deny" }),
+  save: (fields, id) => request(id ? "agents/" + id : "agents", id ? "PATCH" : "POST", fields),
+  remove: (id) => request(id ? "agents/" + id : "agents", "DELETE"),
+};

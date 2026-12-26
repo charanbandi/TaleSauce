@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS messages (
   kind TEXT NOT NULL,          -- chat | task | question | result
   created_at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS recent_messages ON messages(agent_id, created_at);
 CREATE TABLE IF NOT EXISTS settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   data TEXT NOT NULL           -- JSON: { sliderPct, focus }

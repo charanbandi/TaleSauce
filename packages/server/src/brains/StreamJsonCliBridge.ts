@@ -37,10 +37,16 @@ export abstract class StreamJsonCliBridge implements CodingAgentBridge {
   abstract parseLine(obj: Record<string, unknown>): ParsedItem;
 
   /** Expose sessionId for tests. */
-  getSessionId(): string | undefined { return this.sessionId; }
+  getSessionId(): string | undefined {
+    return this.sessionId;
+  }
 
-  on(l: (e: BrainEvent) => void) { this.listeners.push(l); }
-  private emit(e: BrainEvent) { for (const l of this.listeners) l(e); }
+  on(l: (e: BrainEvent) => void) {
+    this.listeners.push(l);
+  }
+  private emit(e: BrainEvent) {
+    for (const l of this.listeners) l(e);
+  }
 
   start(task: string, opts: { cwd: string; sessionId?: string }) {
     this.lastCwd = opts.cwd;
@@ -72,19 +78,22 @@ export abstract class StreamJsonCliBridge implements CodingAgentBridge {
 
   private doSpawn(task: string, opts: { cwd: string; sessionId?: string }) {
     const args = this.buildArgs(task, opts);
-    this.child = this.spawnFn(this.binary, args, { cwd: opts.cwd });
+    const child = (this.child = this.spawnFn(this.binary, args, { cwd: opts.cwd }));
 
-    const rl = createInterface({ input: this.child.stdout, crlfDelay: Infinity });
+    const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
     rl.on("line", (line) => {
-      if (this.stopped) return;
+      if (this.stopped || this.child !== child || this.resultSeen) return;
       let obj: Record<string, unknown>;
-      try { obj = JSON.parse(line) as Record<string, unknown>; }
-      catch { return; }
+      try {
+        obj = JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        return;
+      }
       this.handle(this.parseLine(obj));
     });
 
-    this.child.on("close", (code) => {
-      if (this.stopped) return;
+    child.on("close", (code) => {
+      if (this.stopped || this.child !== child) return;
       if (!this.resultSeen) {
         this.emit({ type: "error", message: `${this.binary} exited (code ${code ?? "?"}) without a result.` });
         this.emit({ type: "state", state: "error" });
@@ -117,6 +126,7 @@ export abstract class StreamJsonCliBridge implements CodingAgentBridge {
         this.emit({ type: "state", state: "done" });
         break;
       case "error":
+        this.resultSeen = true;
         this.emit({ type: "error", message: item.message });
         this.emit({ type: "state", state: "error" });
         break;

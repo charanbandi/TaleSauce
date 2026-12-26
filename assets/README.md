@@ -1,15 +1,7 @@
-# TaleSauce Assets
+# TaleSauce artwork
 
-The farm and office worlds (and the characters) are drawn **procedurally in code**,
-not from image tilesets. See:
+The [scene code](../packages/web/src/game) builds the farm, office, footbridge and characters with instanced Three.js geometry. The transparent images in `world/` keep the characters clickable without WebGL 2.
 
-- `packages/web/src/game/officeArt.ts`: the office (desks, kitchen, lounge, etc.)
-- `packages/web/src/game/farmArt.ts`: the farm (grass, garden, pond, trees, chickens)
-- `packages/web/src/game/characterArt.ts`: the agent/NPC pixel characters
+The [project illustrations](../media) use the same models. The social card is `preview.png`. The [landing page](../site/) pairs them with hand-lettered pixel type and a walkthrough captured from the app. The small tomato is also the favicon.
 
-So the only binary assets here are **audio**:
-
-- `assets/audio/`: ambient loops + UI sound effects (see `assets/audio/README.md`
-  for sources and how to swap them). Loaded via `packages/web/src/game/assets/manifest.ts`.
-
-Audio credits are in the repo-root `LICENSES.md`.
+See [audio](audio/README.md) for the optional ambience and interaction sounds and [credits](../LICENSES.md) for licenses.

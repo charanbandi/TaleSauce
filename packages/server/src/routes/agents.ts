@@ -1,74 +1,132 @@
 import type { FastifyInstance } from "fastify";
 import { nanoid } from "nanoid";
 import { statSync } from "node:fs";
-import type { AgentConfig, BrainKind } from "@talesauce/shared";
-import { Orchestrator } from "../orchestrator.js";
+import { isAbsolute } from "node:path";
+import {
+  brainKinds,
+  maxAgents,
+  type AgentConfig,
+  type AgentFields,
+  type AgentRuntime,
+  type Capabilities,
+} from "@talesauce/shared";
+import type { Orchestrator } from "../orchestrator.js";
 
-const CODING_BRAINS: BrainKind[] = ["claudecode", "codex", "cursor"];
-
-function validWorkingDir(dir: unknown): dir is string {
-  if (typeof dir !== "string" || !dir) return false;
-  try { return statSync(dir).isDirectory(); } catch { return false; }
+function validWorkingDir(dir?: string) {
+  if (!dir || !isAbsolute(dir)) return false;
+  try {
+    return statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
-const MAX_AGENTS = 6;
+function fields(body: Partial<AgentFields>, caps: Capabilities, old?: AgentConfig): AgentFields | string {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return "Expected agent settings.";
+  const { name, environment, brainKind } = { ...old, ...body };
+  if (typeof name !== "string" || !name.trim() || name.trim().length > 28)
+    return "Enter a name of up to 28 characters.";
+  if (environment !== "office" && environment !== "farm") return "Select the farm or office.";
+  if (!brainKind || !brainKinds.includes(brainKind) || !caps[brainKind]) return "Select an enabled provider.";
+  const switched = old?.brainKind !== brainKind;
+  const dir = body.workingDir ?? old?.workingDir;
+  const model = body.model ?? (switched ? undefined : old?.model);
+  const session = body.sessionId ?? (switched || dir !== old?.workingDir ? undefined : old?.sessionId);
+  if ([dir, model, session].some((s) => s !== undefined && (typeof s !== "string" || s.includes("\0"))))
+    return "Invalid agent setting.";
+  if (session?.trim().startsWith("-") || model?.trim().startsWith("-")) return "Invalid session or model.";
+  const coding = brainKind !== "openclaw";
+  if (coding && !validWorkingDir(dir?.trim())) return "Enter an absolute path to an existing project folder.";
+  return {
+    name: name.trim(),
+    brainKind,
+    environment,
+    model: model?.trim() || undefined,
+    workingDir: coding ? dir?.trim() : undefined,
+    sessionId: coding ? session?.trim() || undefined : undefined,
+  };
+}
 
-export function registerAgentRoutes(app: FastifyInstance, orch: Orchestrator) {
+const canStart = (a: AgentRuntime) => a.state === "idle" || a.state === "error";
+type Route = { Params: { id: string } };
+
+export function registerAgentRoutes(app: FastifyInstance, orch: Orchestrator, caps: Capabilities) {
+  const find = (id: string) => orch.runtimes().find((a) => a.config.id === id);
   app.get("/agents", async () => orch.runtimes());
 
-  app.post("/agents/:id/task", async (req, reply) => {
-    const { id } = req.params as { id: string };
-    const { task } = req.body as { task: string };
-    if (!task) return reply.code(400).send({ error: "task required" });
-    orch.startTask(id, task);
-    return { ok: true };
-  });
+  for (const action of ["task", "reply"] as const) {
+    app.post<Route & { Body: { task?: string; text?: string } }>(
+      "/agents/:id/" + action,
+      async (req, reply) => {
+        const { id } = req.params;
+        const agent = find(id);
+        if (!agent) return reply.code(404).send({ error: "Agent no longer exists." });
+        const value = action === "task" ? req.body?.task : req.body?.text;
+        if (typeof value !== "string" || !value.trim())
+          return reply.code(400).send({ error: "Enter a message." });
+        if (action === "task" ? !canStart(agent) : agent.state !== "awaiting-user")
+          return reply.code(409).send({ error: "The agent’s state changed. Check the conversation." });
+        const { brainKind, workingDir } = agent.config;
+        if (!caps[brainKind])
+          return reply.code(400).send({ error: "Enable this provider or choose another in agent settings." });
+        if (brainKind !== "openclaw" && !validWorkingDir(workingDir))
+          return reply.code(400).send({ error: "Set an existing project folder in agent settings first." });
+        if (action === "task") orch.startTask(id, value.trim());
+        else orch.reply(id, value.trim());
+        return { ok: true };
+      },
+    );
+  }
 
-  app.post("/agents/:id/reply", async (req, reply) => {
-    const { id } = req.params as { id: string };
-    const { text } = req.body as { text: string };
-    if (!text) return reply.code(400).send({ error: "text required" });
-    orch.reply(id, text);
-    return { ok: true };
-  });
-
-  app.post("/agents", async (req, reply) => {
-    if (orch.runtimes().length >= MAX_AGENTS)
-      return reply.code(400).send({ error: `Max ${MAX_AGENTS} agents` });
-    const body = req.body as Omit<AgentConfig, "id">;
-    const kind = (body as any).brainKind as BrainKind;
-    if (CODING_BRAINS.includes(kind) && !validWorkingDir((body as any).workingDir))
-      return reply.code(400).send({ error: `${kind} agents need a valid workingDir (an existing directory)` });
-    const cfg: AgentConfig = { ...body, id: nanoid() };
-    return orch.addAgent(cfg);
+  app.post<{ Body: Partial<AgentConfig> }>("/agents", async (req, reply) => {
+    if (orch.runtimes().length >= maxAgents) return reply.code(409).send({ error: "The crew is full." });
+    const config = fields(req.body, caps);
+    if (typeof config === "string") return reply.code(400).send({ error: config });
+    return orch.addAgent({
+      ...config,
+      id: nanoid(),
+      personality: req.body.personality ?? {
+        skill: "general help",
+        personality: "friendly and curious",
+        speakingStyle: "casual",
+        appearance: "default",
+        idleActions: ["stroll"],
+        workAnimation: "work-loop",
+      },
+      pos: req.body.pos ?? { x: 6, y: 6 },
+    });
   });
 
   app.delete("/agents", async () => {
     orch.removeAllAgents();
     return { ok: true };
   });
-
-  app.delete("/agents/:id", async (req) => {
-    const { id } = req.params as { id: string };
-    orch.removeAgent(id);
+  app.delete<Route>("/agents/:id", async (req, reply) => {
+    if (!find(req.params.id)) return reply.code(404).send({ error: "Agent no longer exists." });
+    orch.removeAgent(req.params.id);
     return { ok: true };
   });
 
-  app.post("/agents/:id/decision", async (req, reply) => {
-    const { id } = req.params as { id: string };
-    const { requestId, decision } = req.body as { requestId: string; decision: "allow" | "deny" };
-    if (!requestId || (decision !== "allow" && decision !== "deny"))
-      return reply.code(400).send({ error: "requestId and decision (allow|deny) required" });
-    orch.decide(id, requestId, decision === "allow");
-    return { ok: true };
-  });
+  app.post<Route & { Body: { requestId: string; decision: string } }>(
+    "/agents/:id/decision",
+    async (req, reply) => {
+      const { requestId, decision } = req.body ?? {};
+      const { id } = req.params;
+      if (!requestId || (decision !== "allow" && decision !== "deny"))
+        return reply.code(400).send({ error: "Choose Allow or Deny." });
+      if (!orch.pendingPermissions(id).some((p) => p.requestId === requestId))
+        return reply.code(409).send({ error: "This request is no longer pending." });
+      orch.decide(id, requestId, decision === "allow");
+      return { ok: true };
+    },
+  );
 
-  app.patch("/agents/:id", async (req, reply) => {
-    const { id } = req.params as { id: string };
-    const patch = req.body as { name?: string; brainKind?: BrainKind; model?: string; sessionId?: string; workingDir?: string };
-    if (patch.brainKind && CODING_BRAINS.includes(patch.brainKind) && patch.workingDir !== undefined && !validWorkingDir(patch.workingDir))
-      return reply.code(400).send({ error: "workingDir must be an existing directory" });
-    orch.updateAgentConfig(id, patch);
-    return { ok: true };
+  app.patch<Route & { Body: Partial<AgentFields> }>("/agents/:id", async (req, reply) => {
+    const agent = find(req.params.id);
+    if (!agent) return reply.code(404).send({ error: "Agent no longer exists." });
+    if (!canStart(agent)) return reply.code(409).send({ error: "Finish the current task first." });
+    const config = fields(req.body, caps, agent.config);
+    if (typeof config === "string") return reply.code(400).send({ error: config });
+    return orch.updateAgentConfig(req.params.id, config);
   });
 }

@@ -15,8 +15,7 @@ function summariseItem(item: Record<string, unknown>): string {
     return clip(path ? `Edit: ${path}` : `Editing ${changes.length || ""} file(s)`.trim());
   }
   if (type === "mcp_tool_call") {
-    const tool = typeof item.tool === "string" ? item.tool
-                : typeof item.name === "string" ? item.name : "tool";
+    const tool = typeof item.tool === "string" ? item.tool : typeof item.name === "string" ? item.name : "tool";
     return clip(`Use: ${tool}`);
   }
   if (type === "web_search") {
@@ -30,7 +29,7 @@ function summariseItem(item: Record<string, unknown>): string {
  * Adapter for the OpenAI Codex CLI (`codex`).
  *
  * Spawn (fresh):  codex exec --json --sandbox workspace-write -C <cwd> [--model M] "<task>"
- * Spawn (resume): codex exec resume <sessionId> --json --sandbox workspace-write -C <cwd> [--model M] "<task>"
+ * Spawn (resume): codex exec --json --sandbox workspace-write -C <cwd> [--model M] resume <sessionId> -- "<task>"
  *
  * Stream-JSON events (one object per line on stdout), per
  * https://developers.openai.com/codex/noninteractive :
@@ -47,14 +46,16 @@ function summariseItem(item: Record<string, unknown>): string {
 export class CodexBridge extends StreamJsonCliBridge {
   private lastText = "";
 
-  get binary() { return "codex"; }
+  get binary() {
+    return "codex";
+  }
 
   buildArgs(task: string, opts: { cwd: string; sessionId?: string }): string[] {
     const args = ["exec"];
-    if (opts.sessionId) args.push("resume", opts.sessionId);
     args.push("--json", "--sandbox", "workspace-write", "-C", opts.cwd);
     if (this.model) args.push("--model", this.model);
-    args.push(task);
+    if (opts.sessionId) args.push("resume", opts.sessionId);
+    args.push("--", task);
     return args;
   }
 
@@ -64,17 +65,25 @@ export class CodexBridge extends StreamJsonCliBridge {
     if (type === "thread.started" && typeof obj.thread_id === "string")
       return { kind: "session", id: obj.thread_id };
 
-    if (type === "turn.started") { this.lastText = ""; return { kind: "ignore" }; }
+    if (type === "turn.started") {
+      this.lastText = "";
+      return { kind: "ignore" };
+    }
 
     if (type === "item.started" || type === "item.completed") {
-      const item = (typeof obj.item === "object" && obj.item) ? obj.item as Record<string, unknown> : {};
+      const item = typeof obj.item === "object" && obj.item ? (obj.item as Record<string, unknown>) : {};
       const itype = item.type;
       if (type === "item.completed" && itype === "agent_message" && typeof item.text === "string") {
         this.lastText = item.text;
         return { kind: "token", text: item.text };
       }
-      if (type === "item.started" &&
-          (itype === "command_execution" || itype === "file_change" || itype === "mcp_tool_call" || itype === "web_search"))
+      if (
+        type === "item.started" &&
+        (itype === "command_execution" ||
+          itype === "file_change" ||
+          itype === "mcp_tool_call" ||
+          itype === "web_search")
+      )
         return { kind: "tool", summary: summariseItem(item) };
       return { kind: "ignore" };
     }
@@ -86,7 +95,7 @@ export class CodexBridge extends StreamJsonCliBridge {
     }
 
     if (type === "turn.failed") {
-      const err = (typeof obj.error === "object" && obj.error) ? obj.error as Record<string, unknown> : {};
+      const err = typeof obj.error === "object" && obj.error ? (obj.error as Record<string, unknown>) : {};
       return { kind: "error", message: typeof err.message === "string" ? err.message : "Codex turn failed." };
     }
 

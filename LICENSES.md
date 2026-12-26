@@ -1,18 +1,14 @@
-# Asset Licenses & Credits
+# Credits and licenses
 
-TaleSauce is a non-commercial, open-source portfolio project. The farm and office
-are drawn **procedurally in code** (no image tilesets); see
-`packages/web/src/game/officeArt.ts`, `farmArt.ts`, and `characterArt.ts`. The only
-bundled binary assets are audio. Credits below.
+TaleSauce is a non-commercial portfolio project. The current farm, office, bridge, and characters are original procedural Three.js models. The social image, README illustration and fallback images are renders of those models.
 
-## My Virtual Office (procedural rendering, code, MIT)
+The earlier 2D office and characters took inspiration from [My Virtual Office](https://myvirtualoffice.ai) by Virtual Office Contributors (MIT).
 
-- **By:** Virtual Office Contributors, https://myvirtualoffice.ai (MIT License)
-- **Used for:** the procedural office/character renderers
-  (`packages/web/src/game/officeArt.ts`, `characterArt.ts`) are adapted in spirit
-  from this project's canvas drawing code (furniture, pixel characters). No image
-  assets are copied; everything is drawn in code.
-- **License:** MIT; permits use/modification with the copyright notice retained.
+## Web assets
+
+- Three.js is released under the [MIT license](assets/licenses/Three.txt). Geometry is created by the [TaleSauce renderer](packages/web/src/game).
+- Instrument Sans by the Instrument Sans Project Authors is bundled through Fontsource. See the [SIL Open Font License](assets/licenses/InstrumentSans.txt).
+- Interface icons are provided by Lucide under the [ISC and MIT licenses](assets/licenses/Lucide.txt).
 
 ## Audio
 

@@ -22,9 +22,17 @@ export const defaultSpawn: SpawnFn = (cmd, args, opts) => {
     env: opts.env ?? process.env,
     stdio: ["ignore", "pipe", "pipe"],
   });
+  // Drain diagnostics so a full stderr pipe cannot stall long runs. A
+  // spawn failure is followed by close, which the bridge reports once.
+  child.stderr.resume();
+  child.on("error", () => {});
   return {
     stdout: child.stdout as Readable,
-    kill: (sig = "SIGTERM") => { child.kill(sig); },
-    on: (event, listener) => { child.on(event, listener); },
+    kill: (sig = "SIGTERM") => {
+      child.kill(sig);
+    },
+    on: (event, listener) => {
+      child.on(event, listener);
+    },
   };
 };

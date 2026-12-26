@@ -1,141 +1,90 @@
-<div align="center">
+[![TaleSauce, a voxel farm and office connected by a footbridge](assets/preview.png)](https://charanbandi.github.io/TaleSauce/)
 
-# TaleSauce 🍅
+# TaleSauce
 
-### Your AI agents deserve a better home than a chat box.
+**Watch your AI agents work in a tiny 3D world.** Each agent has a character, a conversation, and a place to work. Open a chat to assign a task. When someone needs an answer or a tool approval, their character steps forward and waves.
 
-**TaleSauce turns AI agents into pixel-art characters that live in a tiny 8-bit world.** They walk to their desks, tend the farm, take coffee breaks, ask you questions, and report back when the work is done. Stardew Valley meets your dev tools.
+[Project page](https://charanbandi.github.io/TaleSauce/) · [Try the demo](https://charanbandi.github.io/TaleSauce/demo.html) · [Connect your agents](#setup) · [How it works](#how-it-works)
 
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
-![React 18](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=black)
-![Phaser 3](https://img.shields.io/badge/Phaser-3-8e44ad)
-![Node 20+](https://img.shields.io/badge/Node-20%2B-339933?logo=nodedotjs&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-121%20passing-4a8c2a)
-![Art](https://img.shields.io/badge/pixel%20art-100%25%20hand--coded-e8c87a)
-![License](https://img.shields.io/badge/license-non--commercial-b5895a)
+## Try a task
 
-![TaleSauce: a split-screen farm and office full of pixel-art AI agents](media/hero.png)
+| [Answer Willow’s question](https://charanbandi.github.io/TaleSauce/demo.html?example=question) | [Review Kai’s command](https://charanbandi.github.io/TaleSauce/demo.html?example=approval) |
+| --- | --- |
+| [![Willow and Rex beside the vegetable garden](media/farm-question.webp)](https://charanbandi.github.io/TaleSauce/demo.html?example=question) | [![Kai and Cass at the office](media/office-approval.webp)](https://charanbandi.github.io/TaleSauce/demo.html?example=approval) |
+| Choose what goes in the last sunny row. Willow takes your answer back to the garden. | Check the proposed test command. Allow or deny it and see how Kai responds. |
 
-*A living farm and office, side by side. Every character is a real AI agent that works, chats, and asks you questions. Every pixel is drawn in code.*
+The demo uses scripted examples and makes no provider calls. It runs entirely in your browser. Open **World settings → Restart demo** to reset the crew.
 
-</div>
+Drag to rotate the islands or [visit at night](https://charanbandi.github.io/TaleSauce/demo.html?night=1). Choose **Hide controls** next to the zoom buttons for a clear view. Press **Esc** or tap the corner button to bring them back.
 
----
+### Try the demo from source
 
-## ✨ The pitch
+Use Node.js 22 or 24 with npm. From the repository root, run
 
-Most "AI agent" UIs are a text box and a spinner. TaleSauce asks a sillier, better question: **what if you could *watch* your agents work?**
-
-<div align="center">
-
-![An agent walks to its desk and a speech bubble pops up](media/walk-to-desk.gif)
-
-*Hand Kai a task, and he walks to his desk and gets to work.*
-
-</div>
-
-Give an agent a task and it strolls to its workstation and gets busy. Needs a decision from you? It walks to the front of the stage and waves a question. Finished? It reports back, then wanders off to hang out by the pond. Each one is backed by a real, swappable "brain" (a hosted endpoint or a local coding CLI), so the cute little farmer in green is genuinely running Claude Code against your repo.
-
-It's a toy. It's also a server-authoritative, fully-tested, real-time monorepo. Both things are true and that's the fun of it.
-
-## 💬 You talk, they work
-
-Click any character to open its chat. Hand it a task, and you watch the whole loop play out: it walks to its desk, does the work, **reports back when it's done**, and **stops to ask you** when there's a real decision to make. The same conversation drives the little pixel human on stage.
-
-![A chat with Kai: a task, a "done" report, and a clarifying question](media/chat.png)
-
-> 🟢 green bubble = *reported back* &nbsp;·&nbsp; 🟠 amber bubble = *needs your call* &nbsp;·&nbsp; the speech bubbles above each character mirror exactly what they're up to.
-
-## 🎭 Meet the cast
-
-No two agents look alike. Each one's appearance is deterministically rolled from genders, **9 hairstyles**, skin tones, outfits, and glasses, and the face *emotes* with what the agent is doing: 😊 happy when idle, 🤓 heads-down while working, 😮 wide-eyed when it needs your call, 😟 glum when a build breaks.
-
-![A line-up of five distinct chibi agents, each emoting with a funny speech bubble](media/cast.png)
-
-And it's **100% hand-coded**: no tilesets, no sprite sheets, no asset store. Every character above, plus the entire farm and office behind them, is drawn pixel-by-pixel on a 2D canvas and streamed into Phaser as a live texture. (Renderers adapted in spirit from the MIT-licensed [My Virtual Office](https://myvirtualoffice.ai); code only, no images copied.)
-
-## 🧠 Swappable brains, one UI
-
-Every agent is backed by a **brain**, and they all walk, talk, and report through the exact same interface:
-
-| Brain | What it is |
-|---|---|
-| 🟣 **OpenClaw** | Hosted, OpenAI-compatible chat endpoint, great for general agent behavior. |
-| 🟠 **Claude Code** | A local Claude Code session pointed at a real repo, with an interactive permission flow for risky tools. |
-| 🔴 **Codex CLI** | OpenAI's `codex` running sandboxed via `codex exec --json`. Set `CODEX_ENABLED=true` with `codex` on your PATH (after `codex login`). |
-| 🔵 **Cursor CLI** | `cursor-agent -p --output-format stream-json`, sandboxed. Set `CURSOR_ENABLED=true` with `cursor-agent` on your PATH. |
-
-Point a coding agent at a working directory and it'll actually do the work, with tool activity surfacing live in its speech bubble as it goes. The CLI brains run sandboxed with auto-approval, so they stream their work and report back rather than popping an Allow/Deny card.
-
-## 🪄 The experience
-
-- **Split-stage world.** Farm and office run side by side; drag the divider to rebalance, or toggle to focus one full-screen.
-- **Living idle behavior.** Idle agents take coffee/water breaks; desk workers type; chickens peck.
-- **Click anyone to chat.** A bottom drawer slides up with the conversation, the agent's environment, and its brain.
-- **Focus-aware everything.** The ambient soundtrack and the agent dock follow whichever side you're looking at.
-- **Real-time and honest.** The server owns the truth; the client just renders the story. Reconnect and the world is exactly where you left it.
-
-## 🏗️ Under the hood
-
-A clean npm-workspaces monorepo, TypeScript end to end:
-
-```
-packages/
-├─ shared/   → the TypeScript contract (WS/REST event union) both sides import
-├─ server/   → Fastify v5 + WebSocket · orchestrator · SQLite · swappable brains
-└─ web/      → Vite + React 18 + Phaser 3 · procedural renderers · zustand store
+```sh
+npm ci
+npm run demo
 ```
 
-The interesting bits:
+Open the address printed by Vite.
 
-- **Server-authoritative state.** Every change is a `ServerEvent` broadcast over WebSocket; the client reduces that stream into the world. No client-side guessing.
-- **Swappable brains behind one interface.** `AgentBrain` normalizes very different backends (a streaming HTTP API, local Claude Code sessions, CLI coding agents) into the same token / question / result / permission events.
-- **Procedural rendering pipeline.** Each scene draws to an offscreen canvas, uploads it as a Phaser texture, and refreshes ~10fps for animation, staying responsive and crisp via `Scale.NONE` + a `ResizeObserver`.
-- **Tested.** 121 Vitest unit tests cover the brains, capability detection, orchestrator event mapping, SQLite persistence, and the client reducer.
+### Take the demo offline
 
-## 🚀 Run it locally
+Choose **Save offline demo** in the homepage footer. To build it from source, run `npm run export` after installing dependencies.
 
-```bash
-npm install
-cp .env.example .env     # configure at least one brain (see below)
-npm run dev              # server + web, concurrently
+Double-click **TaleSauce.html** at the top of the repository or copy that one file to another computer. It opens in a browser without a server or API key. The export includes the scene, fonts, fallback art, sound effects, and 24-second ambient loops. The web app keeps the original, longer recordings.
+
+Edit the [homepage](site/index.html) and [app entry](packages/web/index.html) separately. The app and the export share [the interface](packages/web/src/App.tsx) and [styles](packages/web/src/styles.css). Rebuild the export after editing those files.
+
+## Setup
+
+The local app connects up to six agents to a Fastify server on your machine. Start with a trusted project directory. A coding agent can read or change files according to its provider's permissions.
+
+```sh
+git clone https://github.com/charanbandi/TaleSauce.git
+cd TaleSauce
+npm ci
+cp -n .env.example .env
 ```
 
-Open **http://localhost:5173**. With no brain configured, TaleSauce shows friendly onboarding instead of a broken world.
+If you already have a root `.env`, edit it in place. Enable at least one provider, then run `npm run dev` and open [localhost:5173](http://localhost:5173). Restart the server after changing the environment.
 
-### Configure a brain in `.env`
+| Provider | What to put in the root `.env` | What you need |
+| --- | --- | --- |
+| OpenClaw | `OPENCLAW_API_URL`, `OPENCLAW_API_KEY` and optionally `OPENCLAW_TASK_MODEL` | A streaming, OpenAI-compatible chat completions endpoint |
+| Claude Code | `CLAUDE_CODE_ENABLED=true` or `ANTHROPIC_API_KEY` | A local Claude login or API key. The SDK can request tool approval in chat. |
+| Codex CLI | `CODEX_ENABLED=true` | An authenticated `codex` executable on your PATH |
+| Cursor CLI | `CURSOR_ENABLED=true` | An authenticated `cursor-agent` executable on your PATH |
 
-The server detects capabilities from your environment. Set up whichever you have:
+When one provider is available, TaleSauce creates a starter agent in an empty database. With several providers, set `DEFAULT_BRAIN` to `openclaw`, `claudecode`, `codex`, or `cursor`, or use **+** to choose one. With none enabled, the demo opens automatically. You can also append `?demo` to explore it independently.
 
-```bash
-# OpenClaw: OpenAI-compatible chat-completions endpoint
-OPENCLAW_API_URL=https://your-openclaw-host/v1/chat/completions
-OPENCLAW_API_KEY=your-key
+**Before a coding task**, open the agent’s settings and enter the absolute path to an existing project folder. You can optionally supply a session ID to resume work. Codex and Cursor run through their own CLIs and do not show the Claude approval card. Check the CLI’s permissions before assigning work.
 
-# Claude Code: local session, or an Anthropic API key
-CLAUDE_CODE_ENABLED=true
-# ANTHROPIC_API_KEY=sk-ant-...
+**Local data.** The database defaults to `packages/server/talesauce.sqlite` under the npm scripts. It stores agent settings, recent conversations, and world preferences. The UI shows the latest 50 messages per agent. Deleting an agent deletes its saved chat. Keep the local API private and keep credentials out of Git. Model requests follow the provider you configure.
 
-# Codex CLI: needs `codex` on PATH (codex login)
-CODEX_ENABLED=true
+## How it works
 
-# Cursor CLI: needs `cursor-agent` on PATH (cursor-agent login)
-CURSOR_ENABLED=true
+| Component | Responsibility |
+| --- | --- |
+| [Three.js scene](packages/web/src/game) | Builds both islands from instanced blocks. A single orthographic camera positions the scenery, moving characters, and clickable labels. |
+| [React client](packages/web/src/App.tsx) | Renders the crew dock and chat, handles keyboard controls and reduced motion, and falls back to illustrated islands without WebGL 2. |
+| [Orchestrator](packages/server/src/orchestrator.ts) | Owns each agent’s state and pending tool requests. A reconnect restores recent messages, active streams, and unresolved approvals. |
+| [Provider adapters](packages/server/src/brains) | Normalize streaming HTTP, Claude SDK events and CLI output into the same task lifecycle. |
+| [Shared protocol](packages/shared/src) | Defines the TypeScript contracts used by the browser and server. |
 
-# Prefer one when several are configured
-# DEFAULT_BRAIN=claudecode
-```
+The [full scene render](media/hero.png) shows both islands. The app and GitHub Pages use the same renderer. The [demo adapter](packages/web/src/net/demo.ts) feeds the same client state transitions as the live server, which lets visitors try conversations and tool approvals without a backend.
 
-> Codex and Cursor only show up once their binary resolves on your `PATH` *and* the matching flag is set, so enabling the flag without the CLI installed is a safe no-op.
+## Development
 
-### Scripts
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Build the shared contract and start the local server and Vite |
+| `npm test` | Run Vitest across all three workspaces |
+| `npm run build` | Type-check and build the shared package, server and web client |
+| `npm run build:pages` | Build and check the homepage, demo, and offline download under `packages/web/dist-pages/` |
+| `npm run check:pages` | Capture the walkthrough screenshots and test the built site with Chrome |
+| `npm run export` | Build and check the standalone `TaleSauce.html` |
 
-| Command | Does |
-|---|---|
-| `npm run dev` | Run server + web together |
-| `npm run build` | Build shared → server → web |
-| `npm test` | Run the full Vitest suite |
+The [Pages workflow](.github/workflows/deploy-pages.yml) tests pull requests and publishes verified builds from `main`. See the [deployment notes](site/README.md).
 
-## 📜 Credits & license
-
-A **private, non-commercial portfolio project.** The farm, office, and characters are drawn entirely in code, so there are no bundled image assets. The only binary assets are audio (Kenney CC0 sound effects and Pixabay ambient loops). Full attribution in **[LICENSES.md](LICENSES.md)**.
+TaleSauce is a non-commercial portfolio project. See [credits and asset licenses](LICENSES.md).
